@@ -18,7 +18,7 @@ Body:
 
 Response:
 ```json
-{ "reply": "...", "tokens_used": 387, "model": "gpt-4o-mini" }
+{ "reply": "...", "tokens_used": 387, "model": "gpt-6-luna" }
 ```
 
 Errors: `400` validation, `401` bad key, `429` rate-limited, `502` OpenAI error, `504` timeout.
@@ -99,7 +99,7 @@ Rotating a secret? Overwrite the value in SSM (same parameter name). `_bootstrap
 3. API Gateway default throttling (burst 5 / rate 2 rps)
 4. `slowapi` IP rate limit (10/min on `X-Forwarded-For`)
 5. Pydantic validation (message 1–500 chars, history last 10 turns)
-6. `max_tokens: 400` per OpenAI call
+6. `max_completion_tokens: 400` per OpenAI call
 7. Layered timeouts (Lambda 15s, app 13s, OpenAI client 12s)
 8. Model pinned via `OPENAI_MODEL`
 9. OpenAI monthly budget cap — set manually in dashboard

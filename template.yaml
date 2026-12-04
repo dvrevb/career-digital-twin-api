@@ -12,7 +12,13 @@ Parameters:
     Description: ARN of the ACM certificate for CustomDomainName (same region as Lambda)
   OpenAiModel:
     Type: String
-    Default: gpt-4o-mini
+    Default: gpt-6-luna
+  OpenAiReasoningEffort:
+    Type: String
+    Default: "none"
+    Description: >-
+      Sent as reasoning_effort. gpt-6-luna needs "none" for tool calls in
+      Chat Completions. Set to "" for non-reasoning models such as gpt-4o-mini.
   AllowedOrigins:
     Type: String
     Default: https://burakcevik.dev,http://localhost:3000
@@ -91,6 +97,7 @@ Resources:
       Environment:
         Variables:
           OPENAI_MODEL: !Ref OpenAiModel
+          OPENAI_REASONING_EFFORT: !Ref OpenAiReasoningEffort
           ALLOWED_ORIGINS: !Ref AllowedOrigins
           YOUR_NAME: !Ref YourName
           RATE_LIMIT_PER_MINUTE: !Ref RateLimitPerMinute
