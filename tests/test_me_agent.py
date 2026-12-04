@@ -17,6 +17,7 @@ def _make_me() -> Me:
     me.name = "TestPerson"
     me.model = "gpt-test"
     me.max_tokens = 100
+    me.reasoning_effort = None
     me.linkedin = "LINKEDIN_DATA"
     me.summary = "SUMMARY_DATA"
     return me
@@ -39,6 +40,27 @@ def _response(
     message = SimpleNamespace(content=content, tool_calls=tool_calls)
     choice = SimpleNamespace(finish_reason=finish_reason, message=message)
     return SimpleNamespace(usage=usage, choices=[choice])
+
+
+# ---------- __init__ config ----------
+
+
+@pytest.mark.parametrize(
+    ("env_value", "expected"),
+    [(None, None), ("", None), ("none", "none"), ("low", "low")],
+)
+def test_init_reads_reasoning_effort_from_env(monkeypatch, env_value, expected):
+    monkeypatch.setattr(me_agent, "AsyncOpenAI", MagicMock())
+    monkeypatch.setattr(Me, "_load_linkedin", staticmethod(lambda path: "LINKEDIN"))
+    monkeypatch.setattr(me_agent.Path, "read_text", lambda self, encoding=None: "SUMMARY")
+    if env_value is None:
+        monkeypatch.delenv("OPENAI_REASONING_EFFORT", raising=False)
+    else:
+        monkeypatch.setenv("OPENAI_REASONING_EFFORT", env_value)
+
+    me = Me()
+
+    assert me.reasoning_effort == expected
 
 
 # ---------- system_prompt ----------
@@ -150,8 +172,38 @@ async def test_chat_async_passes_system_history_and_user_message():
     assert msgs[2] == {"role": "assistant", "content": "earlier-a"}
     assert msgs[3] == {"role": "user", "content": "new question"}
     assert kwargs["model"] == "gpt-test"
-    assert kwargs["max_tokens"] == 100
+    assert kwargs["max_completion_tokens"] == 100
+    assert "max_tokens" not in kwargs
     assert kwargs["tool_choice"] == "auto"
+
+
+async def test_chat_async_omits_reasoning_effort_when_unset():
+    me = _make_me()
+    me.client.chat.completions.create.return_value = _response()
+
+    await me.chat_async("hi", history=[])
+
+    kwargs = me.client.chat.completions.create.await_args.kwargs
+    assert "reasoning_effort" not in kwargs
+
+
+async def test_chat_async_sends_reasoning_effort_on_every_round(monkeypatch):
+    fake_tool = MagicMock(return_value={"recorded": "ok"})
+    monkeypatch.setitem(me_agent.TOOL_REGISTRY, "record_user_details", fake_tool)
+
+    me = _make_me()
+    me.reasoning_effort = "none"
+    first = _response(
+        content=None,
+        finish_reason="tool_calls",
+        tool_calls=[_tool_call("c1", "record_user_details", '{"email":"a@b.c"}')],
+    )
+    me.client.chat.completions.create.side_effect = [first, _response()]
+
+    await me.chat_async("here's my email", history=[])
+
+    calls = me.client.chat.completions.create.await_args_list
+    assert [c.kwargs["reasoning_effort"] for c in calls] == ["none", "none"]
 
 
 async def test_chat_async_returns_empty_string_when_content_is_none():

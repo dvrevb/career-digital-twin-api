@@ -19,6 +19,7 @@ class Me:
         self.name = os.getenv("YOUR_NAME", "the professional")
         self.model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
         self.max_tokens = int(os.getenv("MAX_RESPONSE_TOKENS", "400"))
+        self.reasoning_effort = os.getenv("OPENAI_REASONING_EFFORT") or None
 
         base = Path(__file__).parent / "me"
         self.linkedin = self._load_linkedin(base / "linkedin.pdf")
@@ -107,14 +108,19 @@ You have two tools. Use them silently in the background — don't announce them 
         messages.extend(history)
         messages.append({"role": "user", "content": message})
 
+        params: dict = {
+            "model": self.model,
+            "tools": tools,
+            "tool_choice": "auto",
+            "max_completion_tokens": self.max_tokens,
+        }
+        if self.reasoning_effort:
+            params["reasoning_effort"] = self.reasoning_effort
+
         total_tokens = 0
         for _ in range(5):
             response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                tools=tools,
-                tool_choice="auto",
-                max_tokens=self.max_tokens,
+                messages=messages, **params
             )
             if response.usage:
                 total_tokens += response.usage.total_tokens
